@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Mentor</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--tx:#1b2430;--mu:#5f6b7a;--pr:#0b57d0;--ln:#d8dee6}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,sans-serif}
+  header{background:#143a75;color:#fff;padding:16px}header h1{margin:0;font-size:18px}
+  main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+  .card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px;margin-bottom:12px}
+  h2{margin:0 0 10px;font-size:16px}
+  input{width:100%;padding:11px 12px;border:1px solid var(--ln);border-radius:10px;font:inherit}
+  button{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:11px 14px;font:600 14px system-ui;cursor:pointer;margin-top:8px;width:100%}
+  .item{border-top:1px solid var(--ln);padding:10px 0;white-space:pre-line}
+  .item:first-child{border-top:0}
+  .links{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
+  .links a{display:inline-block;padding:6px 10px;border-radius:8px;background:#e8eef7;color:#143a75;text-decoration:none;font-size:13px;font-weight:600}
+  .hide{display:none}.er{color:#b3261e;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>Panel Mentor — Rekap Absen & Laporan</h1></header>
+<main>
+  <section id="login" class="card">
+    <h2>Masuk Mentor</h2>
+    <input id="sandi" type="password" placeholder="Masukkan sandi mentor">
+    <button onclick="muat()">Tampilkan Data</button>
+    <div id="err" class="er"></div>
+  </section>
+
+  <section id="hasil" class="hide">
+    <div class="card">
+      <h2>Data Absen</h2>
+      <div id="isi-absen"></div>
+    </div>
+    <div class="card">
+      <h2>Laporan Harian</h2>
+      <div id="isi-laporan"></div>
+    </div>
+  </section>
+</main>
+<script>
+const URL_SERVER = 'https://script.google.com/macros/s/AKfycbwAaVBTVkksYdNoIkzwwjKcorrhQyjrIpyTC8FvTdro39qCl_J5LvWIHxAV_-nInkffdQ/exec';
+const $ = id => document.getElementById(id);
+
+function kartu(wadah, teks, links = []) {
+  const d = document.createElement('div');
+  d.className = 'item';
+  d.textContent = teks;
+  const valid = links.filter(([, url]) => url && String(url).startsWith('http'));
+  if (valid.length) {
+    const l = document.createElement('div');
+    l.className = 'links';
+    valid.forEach(([label, url]) => {
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = label;
+      l.appendChild(a);
+    });
+    d.appendChild(l);
+  }
+  $(wadah).appendChild(d);
+}
+
+async function muat() {
+  $('err').textContent = '';
+  const sandi = $('sandi').value.trim();
+  if (!sandi) return $('err').textContent = 'Isi sandi dulu.';
+  try {
+    const res = await fetch(`${URL_SERVER}?aksi=rekap&sandi=${encodeURIComponent(sandi)}`);
+    const h = await res.json();
+    if (!h.ok) throw new Error(h.pesan || 'Sandi salah atau gagal memuat data.');
+    $('isi-absen').innerHTML = '';
+    $('isi-laporan').innerHTML = '';
+    (h.absen || []).forEach(([waktu, nama, jenis, , , akurasi, jarak, statusLokasi, peta, foto]) =>
+      kartu('isi-absen', `${nama} | ${jenis} (${statusLokasi})\n${waktu} WITA | jarak ${jarak} m | akurasi ±${akurasi} m`, [['Lihat lokasi', peta], ['Lihat foto', foto]])
+    );
+    (h.laporan || []).forEach(([waktu, nama, kategori, judul, uraian, foto]) =>
+      kartu('isi-laporan', `${nama} | ${kategori}\n${waktu} WITA\n${judul}\n${uraian}`, [['Lihat foto', foto]])
+    );
+    $('login').classList.add('hide');
+    $('hasil').classList.remove('hide');
+  } catch (e) {
+    $('err').textContent = e.message;
+  }
+}
+</script>
+</body>
+</html>
